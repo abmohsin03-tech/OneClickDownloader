@@ -1,0 +1,90 @@
+package com.oneclick.downloader
+
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.os.Environment
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+data class DownloadItem(
+    val url: String,
+    val title: String,
+    val isAudioOnly: Boolean,
+    val status: String
+)
+
+object DownloaderEngine {
+
+    private val urlRegex = Regex("""https?://\S+""")
+
+    fun extractUrl(rawText: String?): String? {
+        if (rawText.isNullOrBlank()) return null
+        return urlRegex.find(rawText)?.value?.trimEnd('.', ',', ';', ')', ']')
+    }
+
+    fun getOutputDir(): File {
+        val downloadsDir = Environment.getExternalStoragePublicDirectory(
+            Environment.DIRECTORY_DOWNLOADS
+        )
+        val appDir = File(downloadsDir, "OneClickDownloader")
+        if (!appDir.exists()) {
+            appDir.mkdirs()
+        }
+        return appDir
+    }
+
+    suspend fun download(
+        context: Context,
+        url: String,
+        audioOnly: Boolean,
+        processId: String,
+        onProgress: (progress: Float, etaSeconds: Long, line: String) -> Unit
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val outputDir = getOutputDir()
+            val request = YoutubeDLRequest(url)
+            request.addOption("-o", "${outputDir.absolutePath}/%(title)s [%(id)s].%(ext)s")
+            request.addOption("--no-playlist")
+            request.addOption("--restrict-filenames")
+            request.addOption("--no-mtime")
+
+            if (audioOnly) {
+                request.addOption("-x")
+                request.addOption("--audio-format", "mp3")
+                request.addOption("--audio-quality", "0")
+            } else {
+                // Highest quality video + best audio merged into MP4
+                request.addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best")
+                request.addOption("--merge-output-format", "mp4")
+            }
+
+            val response = YoutubeDL.getInstance().execute(request, processId) { progress, etaInSeconds, line ->
+                onProgress(progress, etaInSeconds, line ?: "")
+            }
+
+            // Trigger media scanner so downloaded files appear immediately in Gallery / Files
+            val files = outputDir.listFiles()?.map { it.absolutePath }?.toTypedArray()
+            if (!files.isNullOrEmpty()) {
+                MediaScannerConnection.scanFile(context, files, null, null)
+            }
+
+            if (response.exitCode == 0) {
+                Result.success("Saved to Downloads/OneClickDownloader")
+            } else {
+                Result.failure(Exception(response.err.ifBlank { "Download failed (exit ${response.exitCode})" }))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun cancel(processId: String) {
+        try {
+            YoutubeDL.getInstance().destroyProcessById(processId)
+        } catch (_: Exception) {
+        }
+    }
+}
