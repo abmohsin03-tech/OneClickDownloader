@@ -64,6 +64,14 @@ object DownloaderEngine {
             request.addOption("--no-mtime")
             request.addOption("--no-warnings")
 
+            // Turbo speed optimizations (parallel fragments + anti-throttling)
+            request.addOption("--concurrent-fragments", "16")
+            request.addOption("--http-chunk-size", "10M")
+            request.addOption("--buffer-size", "1M")
+            request.addOption("--throttled-rate", "100K")
+            request.addOption("--retries", "5")
+            request.addOption("--fragment-retries", "5")
+
             if (audioOnly) {
                 request.addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
                 request.addOption("-x")
