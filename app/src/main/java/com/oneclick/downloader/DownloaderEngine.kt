@@ -64,7 +64,9 @@ object DownloaderEngine {
             request.addOption("--no-mtime")
             request.addOption("--no-warnings")
 
-            // Turbo speed optimizations (parallel fragments + anti-throttling)
+            // Turbo speed optimizations: Aria2c 16-connection multi-thread downloader (same engine Seal uses)
+            request.addOption("--downloader", "libaria2c.so")
+            request.addOption("--downloader-args", "aria2c:-x 16 -s 16 -k 1M --file-allocation=none")
             request.addOption("--concurrent-fragments", "16")
             request.addOption("--http-chunk-size", "10M")
             request.addOption("--buffer-size", "1M")
