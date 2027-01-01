@@ -62,11 +62,14 @@ object DownloaderEngine {
             request.addOption("--no-playlist")
             request.addOption("--restrict-filenames")
             request.addOption("--no-mtime")
+            request.addOption("--no-warnings")
 
             if (audioOnly) {
+                request.addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
                 request.addOption("-x")
                 request.addOption("--audio-format", "mp3")
                 request.addOption("--audio-quality", "0")
+                request.addOption("--prefer-ffmpeg")
             } else {
                 // Highest quality video + best audio merged into MP4
                 request.addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best")
@@ -86,7 +89,11 @@ object DownloaderEngine {
             if (response.exitCode == 0) {
                 Result.success("Saved to Downloads/OneClickDownloader")
             } else {
-                Result.failure(Exception(response.err.ifBlank { "Download failed (exit ${response.exitCode})" }))
+                val cleanErr = response.err
+                    .lines()
+                    .lastOrNull { it.contains("ERROR:", ignoreCase = true) }
+                    ?: response.err.ifBlank { "Download failed (exit ${response.exitCode})" }
+                Result.failure(Exception(cleanErr.trim()))
             }
         } catch (e: Exception) {
             Result.failure(e)
