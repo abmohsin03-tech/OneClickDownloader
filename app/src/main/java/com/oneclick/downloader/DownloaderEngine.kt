@@ -20,6 +20,18 @@ object DownloaderEngine {
 
     private val urlRegex = Regex("""https?://\S+""")
 
+    suspend fun updateYtDlp(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val status = YoutubeDL.getInstance().updateYoutubeDL(
+                context,
+                YoutubeDL.UpdateChannel.STABLE
+            )
+            Result.success(status?.name ?: "UPDATED")
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     fun extractUrl(rawText: String?): String? {
         if (rawText.isNullOrBlank()) return null
         return urlRegex.find(rawText)?.value?.trimEnd('.', ',', ';', ')', ']')

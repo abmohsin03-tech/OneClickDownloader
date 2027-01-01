@@ -158,6 +158,17 @@ private fun OneClickScreen(
         }
     }
 
+    // Auto-update yt-dlp once on app launch so YouTube downloads stay working
+    LaunchedEffect(Unit) {
+        statusText = "Checking for yt-dlp updates..."
+        val res = DownloaderEngine.updateYtDlp(context)
+        statusText = if (res.isSuccess) {
+            "Ready • yt-dlp is up to date (${res.getOrNull()})"
+        } else {
+            "Ready • Paste link or share from any app"
+        }
+    }
+
     // Auto-start download when opened via Share menu
     LaunchedEffect(incomingSharedUrl) {
         if (!incomingSharedUrl.isNullOrBlank()) {
@@ -195,6 +206,27 @@ private fun OneClickScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                },
+                actions = {
+                    IconButton(
+                        enabled = !isDownloading,
+                        onClick = {
+                            scope.launch {
+                                statusText = "Updating yt-dlp..."
+                                val res = DownloaderEngine.updateYtDlp(context)
+                                statusText = res.fold(
+                                    onSuccess = { "yt-dlp updated ($it) • Ready!" },
+                                    onFailure = { "Update failed: ${it.message?.take(60)}" }
+                                )
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Update yt-dlp",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             )
